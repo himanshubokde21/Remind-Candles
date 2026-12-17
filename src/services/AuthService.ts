@@ -9,11 +9,11 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import app from "../firebase"; // ✅ your initialized firebase app
+import FirebaseService from "./FirebaseService";
 
 class AuthService {
   private static instance: AuthService;
-  private auth = getAuth(app);
+  private auth = getAuth(FirebaseService.getInstance().getApp());
 
   private constructor() {}
 

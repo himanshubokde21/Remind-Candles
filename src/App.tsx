@@ -11,9 +11,8 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { AnimatedRoutes } from './components/AnimatedRoutes';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { useEffect } from 'react';
-import FirebaseService from './services/FirebaseService';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { getOrRequestPermissionAndToken, requestForToken } from './firebase';
+import { getOrRequestPermissionAndToken, requestForToken } from './firebase.ts';
 import TokenService from './services/TokenService';
 import './styles/BirthdayWishes.css';
 import './styles/glow.css';
@@ -111,10 +110,6 @@ function App() {
 function AppThemedContent() {
   const { currentTheme } = useTheme();
   const { user } = useAuth();
-
-  useEffect(() => {
-    FirebaseService.getInstance();
-  }, []);
 
   useEffect(() => {
     const initializeNotifications = async () => {
