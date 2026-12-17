@@ -1,30 +1,17 @@
-// src/firebase.ts
-import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getMessaging, getToken, onMessage } from "firebase/messaging";
+import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
+import FirebaseService from "./services/FirebaseService";
 
-// Firebase config
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-
-// Services
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const messaging = getMessaging(app);
+const firebaseService = FirebaseService.getInstance();
+const app = firebaseService.getAppOrNull();
+export const auth = app ? getAuth(app) : null;
+export const db = app ? firebaseService.getDb() : null;
 
 // Google Sign-In
 export const signInWithGoogle = async () => {
+  if (!auth) {
+    throw new Error("Firebase is not configured. Add the required VITE_FIREBASE_* values to the root .env file.");
+  }
   const provider = new GoogleAuthProvider();
   return await signInWithPopup(auth, provider);
 };
@@ -32,8 +19,12 @@ export const signInWithGoogle = async () => {
 // Request FCM token
 export const requestForToken = async (): Promise<string | null> => {
   try {
+    if (!app || !(await isSupported())) {
+      return null;
+    }
+
     const registration = await navigator.serviceWorker.ready;
-    const token = await getToken(messaging, {
+    const token = await getToken(getMessaging(app), {
       vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
       serviceWorkerRegistration: registration,
     });
@@ -53,6 +44,10 @@ export const requestForToken = async (): Promise<string | null> => {
 // Get or request permission + token
 export const getOrRequestPermissionAndToken = async (): Promise<string | null> => {
   try {
+    if (!app || !("Notification" in window)) {
+      return null;
+    }
+
     if (Notification.permission === "granted") {
       return await requestForToken();
     } else {
@@ -70,19 +65,23 @@ export const getOrRequestPermissionAndToken = async (): Promise<string | null> =
   }
 };
 
-// Foreground messages
-onMessage(messaging, (payload) => {
-  console.log("📩 Message received in foreground:", payload);
-  try {
-    if (payload.notification) {
-      new Notification(payload.notification.title || "Notification", {
-        body: payload.notification.body,
-        icon: "/icons/icon-192x192.png",
-      });
-    }
-  } catch (err) {
-    console.warn("Notification error:", err);
-  }
-});
+if (app) {
+  void isSupported()
+    .then((supported) => {
+      if (supported) {
+        onMessage(getMessaging(app), (payload) => {
+          if (payload.notification && "Notification" in window) {
+            new Notification(payload.notification.title || "Notification", {
+              body: payload.notification.body,
+              icon: "/icons/icon-192x192.png",
+            });
+          }
+        });
+      }
+    })
+    .catch((error: unknown) => {
+      console.warn("Could not initialize foreground messaging:", error);
+    });
+}
 
 export default app;

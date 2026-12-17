@@ -1,7 +1,7 @@
 // src/contexts/AuthContext.tsx
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import * as firebase from "../firebase";
+import * as firebase from "../firebase.ts";
 import { onAuthStateChanged } from "firebase/auth";
 import type { User } from "firebase/auth";
 
@@ -17,18 +17,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(firebase.auth, (currentUser) => {
+    const auth = firebase.auth;
+    if (!auth) {
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
     });
     return () => unsubscribe();
   }, []);
 
   const signIn = async () => {
+    if (!firebase.auth) {
+      throw new Error("Firebase is not configured. Add the required VITE_FIREBASE_* values to the root .env file.");
+    }
     await firebase.signInWithGoogle();
   };
 
   const signOutUser = async () => {
-    await firebase.auth.signOut();
+    const auth = firebase.auth;
+    if (!auth) {
+      throw new Error("Firebase is not configured. Add the required VITE_FIREBASE_* values to the root .env file.");
+    }
+    await auth.signOut();
   };
 
   return (
